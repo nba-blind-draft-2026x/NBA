@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NBA 人机对战</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+    margin: 0; padding: 14px; background: #f4f6f9; color: #1c2430;
+  }
+  h1 { font-size: 20px; margin: 0 0 10px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  .panel {
+    background: #fff; border-radius: 12px; padding: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.06); margin-bottom: 12px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button {
+    cursor: pointer; background: #2563eb; color: #fff; border: none;
+    font-weight: 600; font-size: 14px; padding: 8px 14px; border-radius: 8px;
+  }
+  button:hover { background: #1d4ed8; }
+  button.ghost { background: #e2e8f0; color: #1c2430; }
+  button.ghost:hover { background: #cbd5e1; }
+  button.big { padding: 12px 26px; font-size: 16px; }
+  .draft-header {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+  }
+  .budget { font-size: 14px; }
+  .budget b { color: #b45309; font-size: 16px; }
+  .warn { color: #dc2626; font-weight: 700; }
+  .position-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tab {
+    background: #e2e8f0; color: #1c2430; padding: 7px 14px; border-radius: 8px;
+    font-weight: 700; font-size: 14px; border: none;
+  }
+  .tab.active { background: #2563eb; color: #fff; }
+  .tab.picked { background: #dcfce7; color: #166534; }
+  .tab.active.picked { background: #2563eb; color: #fff; }
+  .lineup { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .lineup-slot {
+    flex: 1 1 110px; background: #f1f5f9; border: 1px dashed #cbd5e1;
+    border-radius: 8px; padding: 6px 8px; font-size: 12px; min-height: 52px;
+  }
+  .lineup-slot.filled { background: #eef2ff; border-style: solid; border-color: #c7d2fe; }
+  .lineup-slot .pos { font-weight: 700; color: #1d4ed8; margin-right: 4px; }
+  .lineup-slot .pname { font-weight: 600; }
+  .lineup-slot .pprice { color: #b45309; margin-left: 4px; }
+  .lineup-slot .empty { color: #94a3b8; }
+  .player-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 8px; margin-bottom: 12px;
+  }
+  .player-card {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 8px 10px; cursor: pointer; transition: all .12s;
+  }
+  .player-card:hover { border-color: #2563eb; box-shadow: 0 2px 8px rgba(37,99,235,.15); }
+  .player-card.selected { border-color: #2563eb; background: #eef2ff; }
+  .player-card.cant-afford { opacity: .4; cursor: not-allowed; }
+  .player-card.cant-afford:hover { border-color: #e2e8f0; box-shadow: none; }
+  .player-card .name { font-weight: 700; font-size: 14px; }
+  .player-card .stats { font-size: 11px; color: #64748b; margin: 3px 0; line-height: 1.5; }
+  .player-card .price { font-size: 13px; font-weight: 700; color: #b45309; }
+  .hint { font-size: 13px; color: #64748b; padding: 8px 0; }
+  .complete-btn { width: 100%; padding: 12px; font-size: 16px; margin-top: 8px; }
+  .tactic-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 8px; margin-bottom: 12px;
+  }
+  .tactic-card {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 10px 12px; cursor: pointer; transition: all .12s;
+  }
+  .tactic-card:hover { border-color: #2563eb; box-shadow: 0 2px 8px rgba(37,99,235,.15); }
+  .tactic-card.selected { border-color: #2563eb; background: #eef2ff; }
+  .tactic-card .tname { font-weight: 700; font-size: 14px; }
+  .tactic-card .tdesc { font-size: 11px; color: #64748b; margin: 3px 0; line-height: 1.4; }
+  .tactic-card .tfit { font-size: 13px; font-weight: 700; color: #1d4ed8; }
+  .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 760px) { .result-grid { grid-template-columns: 1fr; } }
+  .result-card {
+    background: #fff; border-radius: 12px; padding: 14px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.06);
+  }
+  .result-card.winner { border: 2px solid #16a34a; }
+  .result-row {
+    display: flex; align-items: center; gap: 8px; padding: 7px 0;
+    border-bottom: 1px solid #f1f5f9; font-size: 13px;
+  }
+  .result-row .rmain { flex: 1; min-width: 0; }
+  .result-row .rname { font-weight: 600; font-size: 14px; }
+  .result-row .rstats { font-size: 11px; color: #64748b; margin-top: 2px; }
+  .result-row .rprice { color: #b45309; font-weight: 700; width: 46px; text-align: right; }
+  .result-row .rovr { color: #1d4ed8; font-weight: 700; width: 40px; text-align: right; }
+  .pos-tag {
+    display: inline-block; min-width: 36px; padding: 2px 6px; border-radius: 5px;
+    font-size: 11px; font-weight: 700; color: #fff; text-align: center; flex-shrink: 0;
+  }
+  .PG { background: #2563eb; } .SG { background: #7c3aed; }
+  .SF { background: #059669; } .PF { background: #d97706; }
+  .C  { background: #dc2626; }
+  .result-summary { margin-top: 10px; font-size: 13px; line-height: 1.8; }
+  .result-summary .reasons { color: #64748b; font-size: 12px; margin-top: 4px; line-height: 1.6; }
+  .final-score { font-size: 22px; font-weight: 800; color: #1d4ed8; }
+  .winner-badge { color: #16a34a; font-weight: 800; font-size: 14px; }
+  .loser-badge { color: #dc2626; font-weight: 800; font-size: 14px; }
+  .tie-badge { color: #b45309; font-weight: 800; font-size: 14px; }
+  .team-avg { font-size: 12px; color: #475569; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #e2e8f0; }
+  .tactic-line { font-size: 13px; margin: 4px 0; }
+  .tactic-line .lbl { color: #64748b; }
+  .tactic-line .val { font-weight: 700; color: #1d4ed8; }
+  .tactic-line .plus { color: #16a34a; font-weight: 700; }
+  .tactic-line .minus { color: #dc2626; font-weight: 700; }
+  .streak-box {
+    background: #eef2ff; padding: 12px 16px; border-radius: 10px;
+    margin-bottom: 14px; text-align: center;
+  }
+  .streak-num { font-size: 32px; font-weight: 800; color: #1d4ed8; }
+  .streak-label { font-size: 13px; color: #475569; }
+  .vs-row {
+    display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px;
+    align-items: center; text-align: center; padding: 12px 0;
+  }
+  .vs-score { font-size: 30px; font-weight: 800; color: #1d4ed8; }
+  .vs-score.win { color: #16a34a; }
+  .vs-score.lose { color: #dc2626; }
+  .vs-label { font-size: 13px; color: #64748b; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+// ==================== 球员池 ====================
+const RAW = [
+  ["PG","魔术师约翰逊",5,98,90,99,88,86,98,25],
+  ["PG","库里",4,97,99,90,78,72,97,99],
+  ["PG","东契奇",4,96,97,95,78,84,94,88],
+  ["PG","保罗",3,94,90,96,90,76,92,78],
+  ["PG","布伦森",3,91,93,88,78,70,88,84],
+  ["PG","亚历山大",3,94,94,88,90,80,92,68],
+  ["PG","马克西",3,91,93,84,78,70,87,84],
+  ["PG","威少",2,92,93,94,80,84,90,30],
+  ["PG","莫兰特",2,90,93,86,78,72,86,40],
+  ["PG","特雷·杨",2,88,92,94,70,68,84,92],
+  ["PG","哈利伯顿",2,88,88,95,78,72,85,86],
+  ["PG","福克斯",2,88,91,86,80,72,84,66],
+  ["PG","加兰",1,85,87,88,72,68,80,82],
+  ["PG","拉梅洛·鲍尔",1,84,86,88,70,74,80,80],
+  ["PG","德里克·怀特",1,84,82,82,88,70,84,82],
+
+  ["SG","乔丹",5,99,99,88,96,85,100,25],
+  ["SG","科比",4,97,97,88,93,82,97,76],
+  ["SG","韦德",4,95,94,89,91,80,94,28],
+  ["SG","哈登",3,94,96,95,78,78,90,90],
+  ["SG","爱德华兹",3,93,94,84,88,82,90,84],
+  ["SG","欧文",3,93,95,90,80,75,91,86],
+  ["SG","布克",3,92,94,86,80,76,89,82],
+  ["SG","米切尔",3,92,93,84,82,76,88,84],
+  ["SG","克莱·汤普森",2,88,90,78,84,72,87,96],
+  ["SG","德罗赞",2,88,91,84,78,76,85,24],
+  ["SG","比尔",2,87,90,82,76,74,84,82],
+  ["SG","拉文",2,86,90,80,74,74,82,84],
+  ["SG","文斯·卡特",1,86,90,82,78,78,82,72],
+  ["SG","CJ·麦科勒姆",1,84,88,80,74,70,80,84],
+  ["SG","乔丹·普尔",1,82,86,76,70,68,78,80],
+
+  ["SF","詹姆斯",5,99,98,96,94,88,99,68],
+  ["SF","伯德",4,97,97,92,88,90,97,86],
+  ["SF","杜兰特",4,97,99,86,84,82,96,90],
+  ["SF","伦纳德",3,94,93,82,96,82,94,84],
+  ["SF","塔图姆",3,93,94,84,86,84,91,84],
+  ["SF","皮蓬",3,92,86,88,96,84,92,58],
+  ["SF","保罗·乔治",3,91,91,82,90,80,89,84],
+  ["SF","杰伦·约翰逊",3,88,87,84,82,86,84,36],
+  ["SF","安东尼",2,90,94,80,78,80,87,72],
+  ["SF","巴特勒",2,90,88,86,92,80,89,46],
+  ["SF","杰伦·布朗",2,89,91,78,84,78,86,66],
+  ["SF","英格拉姆",2,86,89,80,76,76,82,56],
+  ["SF","特雷·墨菲三世",2,86,88,76,80,76,82,86],
+  ["SF","伊戈达拉",1,84,78,84,90,78,84,56],
+  ["SF","阿里扎",1,80,76,74,84,76,78,70],
+
+  ["PF","邓肯",5,98,90,88,96,92,98,8],
+  ["PF","加内特",4,96,90,84,96,92,95,28],
+  ["PF","字母哥",4,97,96,82,92,90,96,20],
+  ["PF","诺维茨基",3,95,97,78,80,86,94,88],
+  ["PF","浓眉",3,93,91,78,92,88,91,28],
+  ["PF","班凯罗",3,89,91,82,78,82,85,36],
+  ["PF","莫布里",3,88,84,76,90,84,84,16],
+  ["PF","西亚卡姆",2,86,86,78,80,80,83,36],
+  ["PF","波什",2,88,86,74,82,84,86,70],
+  ["PF","保罗·加索尔",2,88,86,80,82,86,87,18],
+  ["PF","罗德曼",2,86,66,70,98,98,89,0],
+  ["PF","小贾伦·杰克逊",2,86,84,70,90,80,82,58],
+  ["PF","阿德巴约",2,88,84,80,88,86,86,8],
+  ["PF","追梦格林",1,84,70,88,94,80,86,40],
+  ["PF","PJ塔克",1,78,70,68,88,78,78,76],
+
+  ["C","奥尼尔",5,98,98,78,86,94,97,0],
+  ["C","贾巴尔",4,98,97,84,90,92,98,0],
+  ["C","约基奇",4,96,94,97,78,90,94,56],
+  ["C","文班亚马",4,96,93,80,98,92,94,66],
+  ["C","奥拉朱旺",4,96,93,80,96,90,95,4],
+  ["C","恩比德",3,92,94,76,84,86,89,58],
+  ["C","申京",3,89,88,88,78,86,84,16],
+  ["C","唐斯",3,88,90,78,74,86,84,76],
+  ["C","切特·霍姆格伦",2,86,84,72,90,84,84,58],
+  ["C","霍华德",2,88,84,68,90,92,86,2],
+  ["C","姚明",2,88,90,70,80,86,82,4],
+  ["C","戈贝尔",1,82,68,60,94,90,82,0],
+  ["C","杜伦",1,82,80,60,82,88,78,0],
+  ["C","祖巴茨",1,82,82,62,78,88,78,0],
+  ["C","克拉克斯顿",1,80,72,62,86,82,78,0]
+];
+
+const PLAYERS = RAW.map(r => ({
+  pos:r[0], name:r[1], price:r[2], ovr:r[3],
+  off:r[4], org:r[5], def:r[6], reb:r[7], clutch:r[8], three:r[9]
+}));
+
+const POSITIONS = ["PG","SG","SF","PF","C"];
+const MIN_PRICE = {};
+POSITIONS.forEach(pos => {
+  MIN_PRICE[pos] = Math.min(...PLAYERS.filter(p => p.pos === pos).map(p => p.price));
+});
+
+const OFF_TACTICS = [
+  { id:"3PT",    name:"外线攻击", desc:"三分投射为主，拉开空间" },
+  { id:"POST",   name:"内线攻击", desc:"禁区强攻，篮板压制" },
+  { id:"RUN",    name:"跑轰",     desc:"快节奏多回合，转换进攻" },
+  { id:"PNR",    name:"挡拆进攻", desc:"挡拆发起，内外结合" },
+  { id:"MOTION", name:"团队传切", desc:"无球跑动，传导找机会" },
+  { id:"ISO",    name:"巨星单打", desc:"关键球和单打能力" }
+];
+
+const DEF_TACTICS = [
+  { id:"MAN",    name:"人盯人",   desc:"个人防守，贴防对位" },
+  { id:"ZONE",   name:"联防",     desc:"区域联防，保护内线" },
+  { id:"PRESS",  name:"全场紧逼", desc:"高压逼抢，制造失误" },
+  { id:"SWITCH", name:"无限换防", desc:"全能换位，破挡拆" },
+  { id:"PACK",   name:"收缩防守", desc:"放投防突，护框优先" }
+];
+
+const MATCHUP = {
+  "3PT":    { MAN: 0,  ZONE: -8, PRESS: 8,  SWITCH: 0,  PACK: 8 },
+  "POST":   { MAN: 0,  ZONE: -8, PRESS: 0,  SWITCH: 8,  PACK: -8 },
+  "RUN":    { MAN: 0,  ZONE: 8,  PRESS: -8, SWITCH: 0,  PACK: 6 },
+  "PNR":    { MAN: 4,  ZONE: 8,  PRESS: 0,  SWITCH: -8, PACK: 0 },
+  "MOTION": { MAN: 0,  ZONE: 0,  PRESS: 6,  SWITCH: 0,  PACK: 0 },
+  "ISO":    { MAN: 6,  ZONE: -8, PRESS: 0,  SWITCH: 0,  PACK: -6 }
+};
+
+// ==================== 状态 ====================
+const state = {
+  phase: "menu",      // menu | draft | tactics | result
+  budget: 15,
+  myTeam: [],
+  myTactics: { off: null, def: null },
+  aiTeam: [],
+  aiTactics: { off: null, def: null },
+  currentPos: "PG",
+  winStreak: 0,
+  lineupLocked: false,
+  lastResult: null
+};
+
+const STORAGE_KEY = "nba_battle_v1";
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      winStreak: state.winStreak,
+      lineupLocked: state.lineupLocked,
+      myTeamNames: state.myTeam.map(p => p.name),
+      myTactics: state.myTactics
+    }));
+  } catch(e) {}
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    state.winStreak = d.winStreak || 0;
+    state.lineupLocked = !!d.lineupLocked;
+    if (d.myTeamNames && Array.isArray(d.myTeamNames)) {
+      const team = d.myTeamNames.map(n => PLAYERS.find(p => p.name === n)).filter(Boolean);
+      if (team.length === 5) state.myTeam = team;
+    }
+    if (d.myTactics) state.myTactics = d.myTactics;
+  } catch(e) {}
+}
+
+// ==================== 工具 ====================
+function avg(team, key) { return team.reduce((s,p) => s + p[key], 0) / team.length; }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function teamSpent(team) { return team.reduce((s,p) => s + p.price, 0); }
+function minRemainingCost(team, currentPos) {
+  let sum = 0;
+  for (const pos of POSITIONS) {
+    if (pos === currentPos) continue;
+    if (team.some(p => p.pos === pos)) continue;
+    sum += MIN_PRICE[pos];
+  }
+  return sum;
+}
+function canPick(team, currentPos, candidate) {
+  const spent = teamSpent(team);
+  const existing = team.find(p => p.pos === currentPos);
+  const oldPrice = existing ? existing.price : 0;
+  const newSpent = spent - oldPrice + candidate.price;
+  return newSpent + minRemainingCost(team, currentPos) <= state.budget;
+}
+
+// ==================== 战术契合 ====================
+function offFit(team, offId) {
+  const avgThree = avg(team, "three");
+  const avgOrg = avg(team, "org");
+  const avgOff = avg(team, "off");
+  const avgReb = avg(team, "reb");
+  const shooters = team.filter(p => p.three >= 75).length;
+  const nonShooters = team.filter(p => p.three < 35).length;
+  const bigs = team.filter(p => p.pos === "C" || p.pos === "PF");
+  const pg = team.find(p => p.pos === "PG");
+  const center = team.find(p => p.pos === "C");
+  switch (offId) {
+    case "3PT": return clamp(Math.round((avgThree - 60) / 3 + shooters * 2 - nonShooters * 3), -10, 12);
+    case "POST": {
+      const b = (bigs.reduce((s,p) => s + p.off + p.reb, 0) / bigs.length - 160) / 4;
+      return clamp(Math.round(b + (avgReb - 80) / 5), -10, 12);
+    }
+    case "RUN": return clamp(Math.round((avgOrg + avgThree + avgOff - 240) / 6), -10, 12);
+    case "PNR": return clamp(Math.round(((pg.org + center.off + center.reb) - 240) / 6), -10, 12);
+    case "MOTION": return clamp(Math.round((avgOrg - 75) / 3), -10, 12);
+    case "ISO": {
+      const mc = Math.max(...team.map(p => p.clutch));
+      return clamp(Math.round((mc + avgOff - 160) / 5), -10, 12);
+    }
+  }
+}
+
+function defFit(team, defId) {
+  const avgDef = avg(team, "def");
+  const avgReb = avg(team, "reb");
+  const avgOrg = avg(team, "org");
+  const minDef = Math.min(...team.map(p => p.def));
+  const avgThree = avg(team, "three");
+  const bigs = team.filter(p => p.pos === "C" || p.pos === "PF");
+  switch (defId) {
+    case "MAN":    return clamp(Math.round((avgDef - 78) / 3), -10, 12);
+    case "ZONE":   return clamp(Math.round((avgDef + avgReb - 160) / 5), -10, 12);
+    case "PRESS":  return clamp(Math.round((avgOrg + avgDef - 165) / 5), -10, 12);
+    case "SWITCH": return clamp(Math.round((minDef - 70) / 2), -10, 12);
+    case "PACK": {
+      const bd = bigs.reduce((s,p) => s + p.def + p.reb, 0) / bigs.length;
+      return clamp(Math.round((bd - 160) / 4 - (avgThree - 60) / 10), -10, 12);
+    }
+  }
+}
+
+function tacticName(type, id) {
+  const arr = type === "off" ? OFF_TACTICS : DEF_TACTICS;
+  const t = arr.find(x => x.id === id);
+  return t ? t.name : id;
+}
+
+function calcSynergy(team) {
+  let score = 0;
+  const reasons = [];
+  const nonShooters = team.filter(p => p.three < 35).length;
+  const shooters = team.filter(p => p.three >= 75).length;
+  if (nonShooters >= 2) {
+    const pen = (nonShooters - 1) * 8;
+    score -= pen;
+    reasons.push(`⚠ 空间拥挤：${nonShooters} 个非射手(-${pen})`);
+  }
+  if (shooters >= 2) {
+    const bon = Math.min(shooters - 1, 3) * 3;
+    score += bon;
+    reasons.push(`✓ 外线火力：${shooters} 个射手(+${bon})`);
+  }
+  const highOrg = team.filter(p => p.org >= 90).length;
+  if (highOrg >= 3) {
+    const pen = (highOrg - 2) * 3;
+    score -= pen;
+    reasons.push(`⚠ 球权冲突：${highOrg} 个组织核心(-${pen})`);
+  }
+  const avgDef = avg(team, "def");
+  if (avgDef >= 85) { score += 5; reasons.push(`✓ 防守顶级(+5)`); }
+  else if (avgDef < 72) { score -= 4; reasons.push(`⚠ 防守漏洞(-4)`); }
+
+  const avgReb = avg(team, "reb");
+  if (avgReb >= 85) { score += 4; reasons.push(`✓ 篮板优势(+4)`); }
+  else if (avgReb < 72) { score -= 3; reasons.push(`⚠ 篮板劣势(-3)`); }
+
+  const avgClutch = avg(team, "clutch");
+  if (avgClutch >= 93) { score += 4; reasons.push(`✓ 大心脏(+4)`); }
+  else if (avgClutch < 80) { score -= 3; reasons.push(`⚠ 关键球偏弱(-3)`); }
+
+  return { score, reasons, avgDef, avgReb, avgClutch };
+}
+
+// ==================== AI 生成 ====================
+function generateAITeam() {
+  const groups = {};
+  POSITIONS.forEach(pos => groups[pos] = PLAYERS.filter(p => p.pos === pos));
+  const samples = [];
+  const N = 8000;
+  for (let i = 0; i < N; i++) {
+    const picks = POSITIONS.map(pos => groups[pos][Math.floor(Math.random() * groups[pos].length)]);
+    const cost = picks.reduce((s,p) => s + p.price, 0);
+    if (cost <= state.budget) {
+      samples.push({ ovr: picks.reduce((s,p) => s + p.ovr, 0), picks });
+    }
+  }
+  if (!samples.length) {
+    return POSITIONS.map(pos => groups[pos].slice().sort((a,b) => a.price - b.price)[0]);
+  }
+  samples.sort((a,b) => b.ovr - a.ovr);
+  const topN = Math.max(1, Math.ceil(samples.length * 0.03));
+  return samples[Math.floor(Math.random() * topN)].picks;
+}
+
+function chooseAITactics(team) {
+  let bestOff = null, bestOffFit = -999;
+  OFF_TACTICS.forEach(t => {
+    const f = offFit(team, t.id);
+    if (f > bestOffFit) { bestOffFit = f; bestOff = t.id; }
+  });
+  let bestDef = null, bestDefFit = -999;
+  DEF_TACTICS.forEach(t => {
+    const f = defFit(team, t.id);
+    if (f > bestDefFit) { bestDefFit = f; bestDef = t.id; }
+  });
+  return { off: bestOff, def: bestDef };
+}
+
+// ==================== 结果计算 ====================
+function calcResult(myTeam, myTac, aiTeam, aiTac) {
+  const synMe = calcSynergy(myTeam);
+  const synAI = calcSynergy(aiTeam);
+  const baseMe = myTeam.reduce((s,p) => s + p.ovr, 0);
+  const baseAI = aiTeam.reduce((s,p) => s + p.ovr, 0);
+  const myOffFit = offFit(myTeam, myTac.off);
+  const myDefFit = defFit(myTeam, myTac.def);
+  const aiOffFit = offFit(aiTeam, aiTac.off);
+  const aiDefFit = defFit(aiTeam, aiTac.def);
+  const myMatch = MATCHUP[myTac.off][aiTac.def];
+  const aiMatch = MATCHUP[aiTac.off][myTac.def];
+  const myFinal = baseMe + synMe.score + myOffFit + myDefFit + myMatch;
+  const aiFinal = baseAI + synAI.score + aiOffFit + aiDefFit + aiMatch;
+  return { myFinal, aiFinal, myBase: baseMe, aiBase: baseAI, synMe, synAI,
+           myOffFit, myDefFit, aiOffFit, aiDefFit, myMatch, aiMatch };
+}
+
+// ==================== 渲染入口 ====================
+function render() {
+  const app = document.getElementById("app");
+  if (state.phase === "menu") app.innerHTML = renderMenu();
+  else if (state.phase === "draft") app.innerHTML = renderDraft();
+  else if (state.phase === "tactics") app.innerHTML = renderTactics();
+  else if (state.phase === "result") app.innerHTML = renderResult();
+}
+
+// ==================== 菜单 ====================
+function renderMenu() {
+  const hasLocked = state.lineupLocked && state.myTeam.length === 5;
+  let body;
+  if (hasLocked) {
+    const lineup = POSITIONS.map(pos => {
+      const p = state.myTeam.find(x => x.pos === pos);
+      return `<div class="lineup-slot filled">
+        <span class="pos">${pos}</span>
+        <span class="pname">${p.name}</span>
+        <span class="pprice">${p.price}块</span>
+      </div>`;
+    }).join("");
+    body = `
+      <div class="streak-box">
+        <div class="streak-num">${state.winStreak} 连胜</div>
+        <div class="streak-label">阵容已锁定，赢球不能换阵容</div>
+      </div>
+      <div class="lineup">${lineup}</div>
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="big" onclick="continueChallenge()">继续挑战 →</button>
+        <button class="ghost big" onclick="unlockAndReset()">放弃连胜，重新选阵容</button>
+      </div>
+    `;
+  } else {
+    body = `
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="big" onclick="startDraft()">开始选人</button>
+      </div>
+    `;
+  }
+  return `
+    <div class="panel">
+      <h1>🏀 NBA 人机对战</h1>
+      <p style="font-size:14px;color:#475569;line-height:1.8">
+        规则：<br>
+        1. 你选 5 名球员（PG/SG/SF/PF/C 各 1 名）+ 1 个进攻战术 + 1 个防守战术；<br>
+        2. 电脑自动生成阵容和战术和你对战；<br>
+        3. 赢了 → 阵容锁定，只能继续用这套打下一关；<br>
+        4. 输了 → 连胜清零，可以重新选阵容；<br>
+        5. 最终分 = 5 人综合 + 阵容适配 + 战术契合 + 战术克制。
+      </p>
+      ${body}
+    </div>
+  `;
+}
+
+function startDraft() {
+  state.myTeam = [];
+  state.myTactics = { off: null, def: null };
+  state.currentPos = "PG";
+  state.phase = "draft";
+  render();
+}
+
+function continueChallenge() {
+  state.myTeam = state.myTeam.slice(); // 保持阵容
+  state.phase = "tactics";
+  render();
+}
+
+function unlockAndReset() {
+  state.winStreak = 0;
+  state.lineupLocked = false;
+  state.myTeam = [];
+  state.myTactics = { off: null, def: null };
+  state.lastResult = null;
+  saveState();
+  render();
+}
+
+// ==================== 选人 ====================
+function renderDraft() {
+  const team = state.myTeam;
+  const spent = teamSpent(team);
+  const remaining = state.budget - spent;
+  const pool = PLAYERS.filter(p => p.pos === state.currentPos)
+    .slice().sort((a,b) => b.price - a.price || b.ovr - a.ovr);
+  const selected = team.find(p => p.pos === state.currentPos);
+  const allPicked = POSITIONS.every(pos => team.some(p => p.pos === pos));
+  const minRest = minRemainingCost(team, state.currentPos);
+  const oldPrice = selected ? selected.price : 0;
+  const maxForThis = state.budget - (spent - oldPrice) - minRest;
+
+  const tabs = POSITIONS.map(pos => {
+    const picked = team.some(p => p.pos === pos);
+    const active = pos === state.currentPos;
+    return `<button class="tab ${active?'active':''} ${picked?'picked':''}" onclick="switchPos('${pos}')">${pos}${picked?' ✓':''}</button>`;
+  }).join("");
+
+  const cards = pool.map(p => {
+    const ok = canPick(team, state.currentPos, p);
+    const isSel = selected && selected.name === p.name;
+    const cls = `player-card ${isSel?'selected':''} ${(!ok && !isSel)?'cant-afford':''}`;
+    const click = isSel ? "" : `onclick="pickPlayer('${p.name}')"`;
+    return `<div class="${cls}" ${click}>
+      <div class="name">${p.name}</div>
+      <div class="stats">综合${p.ovr} · 三分${p.three} · 组${p.org} · 防${p.def} · 板${p.reb} · 关${p.clutch}</div>
+      <div class="price">${p.price} 块</div>
+    </div>`;
+  }).join("");
+
+  const lineup = POSITIONS.map(pos => {
+    const p = team.find(x => x.pos === pos);
+    return `<div class="lineup-slot ${p?'filled':''}">
+      <span class="pos">${pos}</span>
+      ${p ? `<span class="pname">${p.name}</span><span class="pprice">${p.price}块</span>`
+          : `<span class="empty">未选</span>`}
+    </div>`;
+  }).join("");
+
+  const limitText = allPicked ? ""
+    : `<div class="hint">当前位置最多能选：<span class="warn">${Math.max(0, maxForThis)} 块</span>（已自动保留其他位置最低花费 ${minRest} 块）</div>`;
+
+  return `
+    <div class="panel">
+      <div class="draft-header">
+        <h1>你的回合 · 选人</h1>
+        <div class="budget">剩余预算：<b>${remaining}</b> 块（已用 ${spent}）</div>
+      </div>
+      <div class="position-tabs">${tabs}</div>
+      <div class="lineup">${lineup}</div>
+      ${limitText}
+      <div class="player-grid">${cards}</div>
+      ${allPicked
+        ? `<button class="complete-btn" onclick="finishTeam()">完成选人 → 选择战术</button>`
+        : `<div class="hint">每个位置选 1 名球员（共 5 名）</div>`}
+    </div>
+  `;
+}
+
+function switchPos(pos) { state.currentPos = pos; render(); }
+
+function pickPlayer(name) {
+  const player = PLAYERS.find(p => p.name === name);
+  if (!canPick(state.myTeam, state.currentPos, player)) {
+    alert("预算不够，或选了会导致剩余位置无法用最低价填满。");
+    return;
+  }
+  const idx = state.myTeam.findIndex(p => p.pos === state.currentPos);
+  if (idx >= 0) state.myTeam[idx] = player;
+  else state.myTeam.push(player);
+  const nextPos = POSITIONS.find(pos => !state.myTeam.some(p => p.pos === pos));
+  if (nextPos) state.currentPos = nextPos;
+  render();
+}
+
+function finishTeam() {
+  state.phase = "tactics";
+  render();
+}
+
+// ==================== 战术选择 ====================
+function renderTactics() {
+  const team = state.myTeam;
+  const sel = state.myTactics;
+  const lineup = POSITIONS.map(pos => {
+    const p = team.find(x => x.pos === pos);
+    return `<div class="lineup-slot filled">
+      <span class="pos">${pos}</span>
+      <span class="pname">${p.name}</span>
+      <span class="pprice">${p.price}块</span>
+    </div>`;
+  }).join("");
+
+  const offCards = OFF_TACTICS.map(t => {
+    const fit = offFit(team, t.id);
+    const active = sel.off === t.id;
+    return `<div class="tactic-card ${active?'selected':''}" onclick="pickOff('${t.id}')">
+      <div class="tname">${t.name}</div>
+      <div class="tdesc">${t.desc}</div>
+      <div class="tfit">契合度：${fit >= 0 ? '+' : ''}${fit}</div>
+    </div>`;
+  }).join("");
+
+  const defCards = DEF_TACTICS.map(t => {
+    const fit = defFit(team, t.id);
+    const active = sel.def === t.id;
+    return `<div class="tactic-card ${active?'selected':''}" onclick="pickDef('${t.id}')">
+      <div class="tname">${t.name}</div>
+      <div class="tdesc">${t.desc}</div>
+      <div class="tfit">契合度：${fit >= 0 ? '+' : ''}${fit}</div>
+    </div>`;
+  }).join("");
+
+  const canConfirm = sel.off && sel.def;
+  const streakInfo = state.lineupLocked
+    ? `<div class="streak-box" style="padding:8px 12px;margin-bottom:12px">
+         <span style="font-size:13px">当前连胜：<b>${state.winStreak}</b> · 阵容已锁定</span>
+       </div>`
+    : "";
+
+  return `
+    <div class="panel">
+      <h1>选择战术</h1>
+      ${streakInfo}
+      <div class="lineup">${lineup}</div>
+      <h2>进攻战术</h2>
+      <div class="tactic-grid">${offCards}</div>
+      <h2 style="margin-top:14px">防守战术</h2>
+      <div class="tactic-grid">${defCards}</div>
+      ${canConfirm
+        ? `<button class="complete-btn" onclick="confirmTactics()">开始对战 →</button>`
+        : `<div class="hint">请各选 1 个进攻战术和 1 个防守战术</div>`}
+    </div>
+  `;
+}
+
+function pickOff(id) { state.myTactics.off = id; render(); }
+function pickDef(id) { state.myTactics.def = id; render(); }
+
+function confirmTactics() {
+  state.aiTeam = generateAITeam();
+  state.aiTactics = chooseAITactics(state.aiTeam);
+  state.lastResult = calcResult(state.myTeam, state.myTactics, state.aiTeam, state.aiTactics);
+
+  if (state.lastResult.myFinal > state.lastResult.aiFinal) {
+    state.winStreak++;
+    state.lineupLocked = true;
+  } else if (state.lastResult.myFinal < state.lastResult.aiFinal) {
+    state.winStreak = 0;
+    state.lineupLocked = false;
+  } else {
+    state.winStreak = 0;
+    state.lineupLocked = false;
+  }
+  saveState();
+  state.phase = "result";
+  render();
+}
+
+// ==================== 结果 ====================
+function renderResult() {
+  const r = state.lastResult;
+  if (!r) { state.phase = "menu"; render(); return; }
+
+  const isWin = r.myFinal > r.aiFinal;
+  const isTie = r.myFinal === r.aiFinal;
+
+  const card = (team, syn, base, final, label, isWinner, tac, offF, defF, matchVal, oppDefName) => {
+    const rows = POSITIONS.map(pos => {
+      const p = team.find(x => x.pos === pos);
+      return `<div class="result-row">
+        <span class="pos-tag ${pos}">${pos}</span>
+        <div class="rmain">
+          <div class="rname">${p.name}</div>
+          <div class="rstats">三分${p.three} · 组织${p.org} · 防守${p.def} · 篮板${p.reb} · 关键${p.clutch}</div>
+        </div>
+        <span class="rprice">${p.price}块</span>
+        <span class="rovr">${p.ovr}</span>
+      </div>`;
+    }).join("");
+
+    const badge = isWinner
+      ? `<span class="winner-badge">🏆 胜者</span>`
+      : `<span class="loser-badge">败者</span>`;
+
+    const matchText = matchVal > 0
+      ? `<span class="plus">+${matchVal}</span>（克制对方「${oppDefName}」）`
+      : matchVal < 0
+        ? `<span class="minus">${matchVal}</span>（被对方「${oppDefName}」克制）`
+        : `<span class="val">0</span>（与对方「${oppDefName}」互不克制）`;
+
+    const reasons = syn.reasons.length ? syn.reasons.join("<br>") : "无";
+
+    return `<div class="result-card ${isWinner?'winner':''}">
+      <h2>${label} ${badge}</h2>
+      ${rows}
+      <div class="team-avg">
+        平均：三分 ${avg(team,"three").toFixed(1)} · 进攻 ${avg(team,"off").toFixed(1)} · 组织 ${avg(team,"org").toFixed(1)} ·
+        防守 ${syn.avgDef.toFixed(1)} · 篮板 ${syn.avgReb.toFixed(1)} · 关键 ${syn.avgClutch.toFixed(1)}
+      </div>
+      <div class="result-summary">
+        <div class="tactic-line"><span class="lbl">进攻战术：</span><span class="val">${tacticName("off", tac.off)}</span>，契合 <span class="val">${offF >= 0 ? '+' : ''}${offF}</span></div>
+        <div class="tactic-line"><span class="lbl">防守战术：</span><span class="val">${tacticName("def", tac.def)}</span>，契合 <span class="val">${defF >= 0 ? '+' : ''}${defF}</span></div>
+        <div class="tactic-line"><span class="lbl">战术对抗：</span>${matchText}</div>
+        <div style="margin-top:8px">基础综合：<b>${base}</b></div>
+        <div>阵容适配：<b>${syn.score >= 0 ? '+' : ''}${syn.score}</b></div>
+        <div>战术契合：<b>${(offF + defF) >= 0 ? '+' : ''}${offF + defF}</b></div>
+        <div>战术克制：<b>${matchVal >= 0 ? '+' : ''}${matchVal}</b></div>
+        <div>最终评分：<span class="final-score">${final}</span></div>
+        <div class="reasons">阵容适配：${reasons}</div>
+      </div>
+    </div>`;
+  };
+
+  const scoreClass = isWin ? "win" : (isTie ? "" : "lose");
+
+  return `
+    <div class="panel">
+      <h1>🏁 对战结果</h1>
+      ${isWin
+        ? `<div class="streak-box" style="background:#dcfce7">
+             <div class="streak-num" style="color:#16a34a">🎉 ${state.winStreak} 连胜</div>
+             <div class="streak-label" style="color:#166534">阵容已锁定，继续用这套打下一关</div>
+           </div>`
+        : isTie
+          ? `<div class="streak-box" style="background:#fef3c7">
+               <div class="streak-num" style="color:#b45309">平局</div>
+               <div class="streak-label" style="color:#92400e">连胜清零，可重新选阵容</div>
+             </div>`
+          : `<div class="streak-box" style="background:#fee2e2">
+               <div class="streak-num" style="color:#dc2626">输了</div>
+               <div class="streak-label" style="color:#991b1b">连胜清零，可重新选阵容</div>
+             </div>`}
+      <div class="vs-row">
+        <div>
+          <div class="vs-score ${scoreClass}">${r.myFinal}</div>
+          <div class="vs-label">你</div>
+        </div>
+        <div style="font-size:20px;color:#94a3b8;font-weight:700">VS</div>
+        <div>
+          <div class="vs-score ${!isWin && !isTie ? 'win' : (isTie ? '' : 'lose')}">${r.aiFinal}</div>
+          <div class="vs-label">电脑</div>
+        </div>
+      </div>
+      <div class="result-grid" style="margin-top:10px">
+        ${card(state.myTeam, r.synMe, r.myBase, r.myFinal, "你", isWin,
+               state.myTactics, r.myOffFit, r.myDefFit, r.myMatch, tacticName("def", state.aiTactics.def))}
+        ${card(state.aiTeam, r.synAI, r.aiBase, r.aiFinal, "电脑", !isWin && !isTie,
+               state.aiTactics, r.aiOffFit, r.aiDefFit, r.aiMatch, tacticName("def", state.myTactics.def))}
+      </div>
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+        ${isWin
+          ? `<button class="big" onclick="continueChallenge()">继续挑战下一关 →</button>
+             <button class="ghost big" onclick="unlockAndReset()">放弃连胜，重新选阵容</button>`
+          : `<button class="big" onclick="startDraft()">重新选阵容</button>
+             <button class="ghost big" onclick="goMenu()">返回菜单</button>`}
+      </div>
+    </div>
+  `;
+}
+
+function goMenu() { state.phase = "menu"; render(); }
+
+// ==================== 启动 ====================
+(function init() {
+  loadState();
+  render();
+})();
+</script>
+</body>
+</html>
